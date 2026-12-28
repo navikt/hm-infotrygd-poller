@@ -1,10 +1,9 @@
 package no.nav.hjelpemidler.service.infotrygdproxy
 
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import com.fasterxml.jackson.module.kotlin.readValue
 import io.github.oshai.kotlinlogging.KotlinLogging
 import no.nav.hjelpemidler.VedtakResultat
+import tools.jackson.module.kotlin.jacksonObjectMapper
+import tools.jackson.module.kotlin.readValue
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -20,7 +19,7 @@ class InfotrygdServiceTest {
     @ExperimentalTime
     @Test
     fun `Parse vedtaksdato to LocalDate`() {
-        val mapper = ObjectMapper().registerModule(JavaTimeModule())
+        val mapper = jacksonObjectMapper()
 
         val result: Infotrygd.Response = mapper.readValue(
             """
@@ -55,7 +54,7 @@ class InfotrygdServiceTest {
     @ExperimentalTime
     @Test
     fun `Marshal LocalDate with jackson`() {
-        val mapper = ObjectMapper().registerModule(JavaTimeModule())
+        val mapper = jacksonObjectMapper()
 
         val expectedDate = LocalDate.now()
         val rawJson = mapper.writeValueAsString(

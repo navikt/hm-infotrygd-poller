@@ -1,10 +1,8 @@
 package no.nav.hjelpemidler.metrics
 
-import com.fasterxml.jackson.databind.SerializationFeature
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import com.fasterxml.jackson.module.kotlin.jacksonMapperBuilder
 import com.github.navikt.tbd_libs.rapids_and_rivers_api.MessageContext
 import io.github.oshai.kotlinlogging.KotlinLogging
+import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -13,10 +11,7 @@ private val log = KotlinLogging.logger {}
 class MetricsProducer(
     private val messageContext: MessageContext,
 ) {
-    private val mapper = jacksonMapperBuilder()
-        .addModule(JavaTimeModule())
-        .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-        .build()
+    private val mapper = jacksonObjectMapper()
 
     fun hendelseOpprettet(
         measurement: String,

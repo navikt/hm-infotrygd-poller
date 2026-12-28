@@ -5,16 +5,14 @@ plugins {
 }
 
 dependencies {
+    implementation(platform(libs.hotlibs.platform))
+
+    implementation(libs.hotlibs.logging)
     implementation(libs.kotlin.stdlib)
     implementation(libs.rapidsAndRivers)
     implementation(libs.konfig.deprecated)
     implementation(libs.ktor.server.content.negotiation)
-    implementation(libs.ktor.serialization.jackson)
-
-    // Logging TODO erstatt med libs.hotlibs.logging i nyere versjon av hotlibs
-    implementation(libs.kotlin.logging)
-    runtimeOnly(libs.logback.classic)
-    runtimeOnly(libs.logstash.logback.encoder)
+    implementation(libs.ktor.serialization.jackson3)
 
     // Database
     implementation(libs.flyway.core)

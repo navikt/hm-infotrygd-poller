@@ -1,14 +1,10 @@
 package no.nav.hjelpemidler.service.soknadsbehandlingdb
 
-import com.fasterxml.jackson.databind.DeserializationFeature
-import com.fasterxml.jackson.databind.SerializationFeature
-import com.fasterxml.jackson.databind.json.JsonMapper
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import com.fasterxml.jackson.module.kotlin.jacksonMapperBuilder
-import com.fasterxml.jackson.module.kotlin.readValue
 import io.github.oshai.kotlinlogging.KotlinLogging
 import no.nav.hjelpemidler.configuration.Configuration
 import no.nav.hjelpemidler.service.azure.AzureClient
+import tools.jackson.module.kotlin.jacksonObjectMapper
+import tools.jackson.module.kotlin.readValue
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -24,11 +20,7 @@ private val azClient = AzureClient(
     Configuration.azureAD["AZURE_APP_CLIENT_SECRET"]!!,
 )
 
-private val mapper: JsonMapper = jacksonMapperBuilder()
-    .addModules(JavaTimeModule())
-    .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-    .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-    .build()
+private val mapper = jacksonObjectMapper()
 
 class SoknadsbehandlingDb {
     fun hentInfotrygdPker(fraOgMedDato: LocalDate, tilOgMedDato: LocalDate): List<InfotrygdPrimaryKey> {

@@ -2,10 +2,8 @@ package no.nav.hjelpemidler
 
 import com.fasterxml.jackson.annotation.JsonFormat
 import com.fasterxml.jackson.annotation.JsonProperty
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.github.oshai.kotlinlogging.KotlinLogging
-import io.ktor.serialization.jackson.jackson
+import io.ktor.serialization.jackson3.jackson
 import io.ktor.server.application.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.routing.routing
@@ -22,6 +20,7 @@ import no.nav.hjelpemidler.rivers.InfotrygdAddToPollVedtakListRiver
 import no.nav.hjelpemidler.rivers.LoggRiver
 import no.nav.hjelpemidler.service.infotrygdproxy.Infotrygd
 import no.nav.hjelpemidler.service.soknadsbehandlingdb.SoknadsbehandlingDb
+import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -33,7 +32,7 @@ import kotlin.time.ExperimentalTime
 
 private val logg = KotlinLogging.logger {}
 
-private val mapper = jacksonObjectMapper().registerModule(JavaTimeModule())
+private val mapper = jacksonObjectMapper()
 
 @ExperimentalTime
 fun main() {
@@ -55,7 +54,7 @@ fun main() {
         System.getenv(),
         builder = {
             withKtorModule {
-                install(ContentNegotiation) { jackson { registerModule(JavaTimeModule()) } }
+                install(ContentNegotiation) { jackson() }
                 routing {
                     internal(brevstatistikkStore, vedtaksstatistikkStore)
                 }

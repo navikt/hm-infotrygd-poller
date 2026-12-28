@@ -25,11 +25,11 @@ internal class InfotrygdAddToPollVedtakListRiver(
     }
 
     override fun onPacket(packet: JsonMessage, context: MessageContext, metadata: MessageMetadata, meterRegistry: MeterRegistry) {
-        val søknadId = UUID.fromString(packet["søknadId"].asText())
-        val fnrBruker = packet["fnrBruker"].asText()
-        val trygdekontorNr = packet["trygdekontorNr"].asText()
-        val saksblokk = packet["saksblokk"].asText()
-        val saksnr = packet["saksnr"].asText()
+        val søknadId = UUID.fromString(packet["søknadId"].asString())
+        val fnrBruker = packet["fnrBruker"].asString()
+        val trygdekontorNr = packet["trygdekontorNr"].asString()
+        val saksblokk = packet["saksblokk"].asString()
+        val saksnr = packet["saksnr"].asString()
 
         kotlin.runCatching {
             store.add(søknadId, fnrBruker, trygdekontorNr, saksblokk, saksnr)

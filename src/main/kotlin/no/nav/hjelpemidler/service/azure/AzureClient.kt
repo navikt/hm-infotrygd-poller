@@ -1,7 +1,7 @@
 package no.nav.hjelpemidler.service.azure
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.github.oshai.kotlinlogging.KotlinLogging
+import tools.jackson.databind.json.JsonMapper
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -12,7 +12,7 @@ private val logg = KotlinLogging.logger {}
 class AzureClient(private val tenantUrl: String, private val clientId: String, private val clientSecret: String) {
 
     companion object {
-        private val objectMapper = ObjectMapper()
+        private val objectMapper = JsonMapper()
     }
 
     private val tokenCache: MutableMap<String, Token> = mutableMapOf()
@@ -48,16 +48,16 @@ class AzureClient(private val tenantUrl: String, private val clientId: String, p
         val jsonNode = objectMapper.readTree(responseBody)
 
         if (jsonNode.has("error")) {
-            logg.error { "${jsonNode["error_description"].textValue()}: $jsonNode" }
-            error("error from the azure token endpoint: ${jsonNode["error_description"].textValue()}")
+            logg.error { "${jsonNode["error_description"].stringValue()}: $jsonNode" }
+            error("error from the azure token endpoint: ${jsonNode["error_description"].stringValue()}")
         } else if (responseCode >= 300) {
             error("Unknown error (responseCode: $responseCode) from Azure AD")
         }
 
         return Token(
-            tokenType = jsonNode["token_type"].textValue(),
+            tokenType = jsonNode["token_type"].stringValue(),
             expiresIn = jsonNode["expires_in"].longValue(),
-            accessToken = jsonNode["access_token"].textValue(),
+            accessToken = jsonNode["access_token"].stringValue(),
         )
     }
 

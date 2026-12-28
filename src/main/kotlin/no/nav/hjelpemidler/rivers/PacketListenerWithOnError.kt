@@ -5,7 +5,7 @@ import com.github.navikt.tbd_libs.rapids_and_rivers_api.MessageContext
 import com.github.navikt.tbd_libs.rapids_and_rivers_api.MessageMetadata
 import com.github.navikt.tbd_libs.rapids_and_rivers_api.MessageProblems
 import io.github.oshai.kotlinlogging.KotlinLogging
-import no.nav.hjelpemidler.teamInfo
+import no.nav.hjelpemidler.logging.teamInfo
 
 private val logg = KotlinLogging.logger {}
 

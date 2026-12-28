@@ -8,7 +8,7 @@ import com.github.navikt.tbd_libs.rapids_and_rivers_api.RapidsConnection
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.micrometer.core.instrument.MeterRegistry
 import no.nav.hjelpemidler.configuration.Configuration
-import no.nav.hjelpemidler.teamDebug
+import no.nav.hjelpemidler.logging.teamDebug
 
 private val logg = KotlinLogging.logger {}
 
