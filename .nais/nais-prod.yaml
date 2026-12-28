@@ -61,3 +61,11 @@ spec:
       value: hm-infotrygd-poller-v1
     - name: KAFKA_RESET_POLICY
       value: latest
+    - name: INFOTRYGD_PROXY_BASE_URL
+      value: https://hm-infotrygd-proxy.prod-fss-pub.nais.io
+    - name: INFOTRYGD_PROXY_TARGET
+      value: api://prod-fss.teamdigihot.hm-infotrygd-proxy/.default
+    - name: SOKNADSBEHANDLING_BASE_URL
+      value: http://hm-soknadsbehandling-db
+    - name: SOKNADSBEHANDLING_TARGET
+      value: api://prod-gcp.teamdigihot.hm-soknadsbehandling-db/.default

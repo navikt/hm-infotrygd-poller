@@ -1,27 +1,26 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.ktor)
+    alias(libs.plugins.flyway)
     alias(libs.plugins.spotless)
 }
 
 dependencies {
+    // hotlibs
     implementation(platform(libs.hotlibs.platform))
-
+    implementation(libs.hotlibs.database) {
+        capabilities {
+            requireCapability("no.nav.hjelpemidler:database-postgresql")
+        }
+    }
+    implementation(libs.hotlibs.http)
     implementation(libs.hotlibs.logging)
-    implementation(libs.kotlin.stdlib)
-    implementation(libs.rapidsAndRivers)
-    implementation(libs.konfig.deprecated)
+    implementation(libs.hotlibs.rapidsAndRivers)
+    implementation(libs.hotlibs.serialization)
+
+    // Ktor
     implementation(libs.ktor.server.content.negotiation)
     implementation(libs.ktor.serialization.jackson3)
-
-    // Database
-    implementation(libs.flyway.core)
-    runtimeOnly(libs.flyway.database.postgresql)
-    implementation(libs.kotliquery)
-    implementation(libs.hikaricp)
-    implementation(libs.postgresql)
-
-    testImplementation(libs.kotlin.test.junit5)
 }
 
 spotless {
@@ -41,11 +40,60 @@ spotless {
     }
 }
 
-kotlin { jvmToolchain(25) }
-tasks.test { useJUnitPlatform() }
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.addAll("-Xjsr305=strict")
+    }
+}
+
+application {
+    mainClass = "no.nav.hjelpemidler.infotrygd.poller.ApplicationKt"
+}
+
+testing {
+    suites {
+        @Suppress("UnstableApiUsage")
+        val test =
+            named<JvmTestSuite>("test") {
+                useJUnitJupiter(libs.versions.junit)
+                dependencies {
+                    implementation(libs.hotlibs.database) {
+                        capabilities {
+                            requireCapability("no.nav.hjelpemidler:database-testcontainers")
+                        }
+                    }
+                    implementation(libs.hotlibs.test)
+                    implementation(libs.hotlibs.test) {
+                        capabilities {
+                            requireCapability("no.nav.hjelpemidler:test-ktor")
+                        }
+                    }
+                    implementation(libs.rapidsAndRivers.test)
+                }
+            }
+    }
+}
+
 tasks.shadowJar {
     mergeServiceFiles()
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
 }
 
-application { mainClass.set("no.nav.hjelpemidler.ApplicationKt") }
+buildscript {
+    dependencies {
+        classpath(libs.flyway.database.postgresql)
+    }
+}
+
+flyway {
+    url = "jdbc:postgresql://localhost:5432/infotrygd_poller?reWriteBatchedInserts=true"
+    user = System.getenv("FLYWAY_USER")
+    password = System.getenv("FLYWAY_PASSWORD")
+    cleanDisabled = false
+}

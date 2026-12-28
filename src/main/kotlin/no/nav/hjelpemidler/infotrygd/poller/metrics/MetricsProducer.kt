@@ -1,8 +1,8 @@
-package no.nav.hjelpemidler.metrics
+package no.nav.hjelpemidler.infotrygd.poller.metrics
 
 import com.github.navikt.tbd_libs.rapids_and_rivers_api.MessageContext
 import io.github.oshai.kotlinlogging.KotlinLogging
-import tools.jackson.module.kotlin.jacksonObjectMapper
+import no.nav.hjelpemidler.serialization.jackson.jsonMapper
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -11,8 +11,6 @@ private val log = KotlinLogging.logger {}
 class MetricsProducer(
     private val messageContext: MessageContext,
 ) {
-    private val mapper = jacksonObjectMapper()
-
     fun hendelseOpprettet(
         measurement: String,
         fields: Map<String, Any>,
@@ -20,7 +18,7 @@ class MetricsProducer(
     ) {
         messageContext.publish(
             measurement,
-            mapper.writeValueAsString(
+            jsonMapper.writeValueAsString(
                 mapOf(
                     "eventId" to UUID.randomUUID(),
                     "eventName" to "hm-bigquery-sink-hendelse",

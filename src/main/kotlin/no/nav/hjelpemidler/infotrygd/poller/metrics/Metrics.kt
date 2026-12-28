@@ -1,4 +1,4 @@
-package no.nav.hjelpemidler.metrics
+package no.nav.hjelpemidler.infotrygd.poller.metrics
 
 import com.github.navikt.tbd_libs.rapids_and_rivers_api.MessageContext
 import io.github.oshai.kotlinlogging.KotlinLogging

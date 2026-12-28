@@ -1,27 +1,23 @@
-package no.nav.hjelpemidler.service.infotrygdproxy
+package no.nav.hjelpemidler.infotrygd.poller.client
 
 import io.github.oshai.kotlinlogging.KotlinLogging
-import no.nav.hjelpemidler.VedtakResultat
-import tools.jackson.module.kotlin.jacksonObjectMapper
+import no.nav.hjelpemidler.infotrygd.poller.VedtakResultat
+import no.nav.hjelpemidler.serialization.jackson.jsonMapper
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import tools.jackson.module.kotlin.readValue
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
-import kotlin.time.ExperimentalTime
 
-private val logg = KotlinLogging.logger {}
+private val log = KotlinLogging.logger {}
 
-class InfotrygdServiceTest {
-    @ExperimentalTime
+class InfotrygdClientTest {
     @Test
     fun `Parse vedtaksdato to LocalDate`() {
-        val mapper = jacksonObjectMapper()
-
-        val result: Infotrygd.Response = mapper.readValue(
+        val result: InfotrygdClient.Response = jsonMapper.readValue(
             """
             {
                 "req": {
@@ -38,9 +34,6 @@ class InfotrygdServiceTest {
             """.trimIndent(),
         )
 
-        println(result)
-        println(mapper.writeValueAsString(result))
-
         assertEquals("c8a92a89-dedd-42b2-a977-1447bcc2a121", result.req.id)
         assertEquals("12345678910", result.req.fnr)
         assertEquals("1000", result.req.tknr)
@@ -51,13 +44,10 @@ class InfotrygdServiceTest {
         assertEquals(1.480892, result.queryTimeElapsedMs)
     }
 
-    @ExperimentalTime
     @Test
-    fun `Marshal LocalDate with jackson`() {
-        val mapper = jacksonObjectMapper()
-
+    fun `Marshal LocalDate with Jackson`() {
         val expectedDate = LocalDate.now()
-        val rawJson = mapper.writeValueAsString(
+        val rawJson = jsonMapper.writeValueAsString(
             VedtakResultat(
                 "abc",
                 UUID.randomUUID(),
@@ -71,42 +61,47 @@ class InfotrygdServiceTest {
 
         val contains = expectedDate.format(DateTimeFormatter.ISO_DATE)
 
-        // println(rawJson)
-        // println(contains)
-
         assertTrue(rawJson.contains(contains))
     }
 
-    @Test
-    fun `Test escaping of strings when manually composing json`() {
-        val someString =
-            "hm-infotrygd-poller.poll.oldest,application=hm-infotrygd-poller,cluster=prod-gcp,namespace=teamdigihot oldest=\"2021-04-14T08:16:59.185724\" 1618837776003000000"
-        var someOtherString = "hello: \"$someString\""
-        println("Before: $someOtherString")
-
-        someOtherString = "hello: \"${someString.replace("\"", "\\\"", true)}\""
-        println("After: $someOtherString")
-        println("Test: \\,\\\\")
-    }
-
-    @ExperimentalTime
     @Test
     fun `Test delaying results based on vedtaksDato`() {
         val now = LocalDateTime.of(2021, 11, 1, 6, 5, 32)
 
         val results = listOf(
-            Infotrygd.Response(Infotrygd.Request("", "", "", "", ""), "I", LocalDate.of(2021, 10, 31), "", "", 1.0),
-            Infotrygd.Response(Infotrygd.Request("", "", "", "", ""), "A", LocalDate.of(2021, 11, 1), "", "", 1.0),
-            Infotrygd.Response(Infotrygd.Request("", "", "", "", ""), "DI", LocalDate.of(2021, 11, 2), "", "", 1.0),
+            InfotrygdClient.Response(
+                InfotrygdClient.Request("", "", "", "", ""),
+                "I",
+                LocalDate.of(2021, 10, 31),
+                "",
+                "",
+                1.0,
+            ),
+            InfotrygdClient.Response(
+                InfotrygdClient.Request("", "", "", "", ""),
+                "A",
+                LocalDate.of(2021, 11, 1),
+                "",
+                "",
+                1.0,
+            ),
+            InfotrygdClient.Response(
+                InfotrygdClient.Request("", "", "", "", ""),
+                "DI",
+                LocalDate.of(2021, 11, 2),
+                "",
+                "",
+                1.0,
+            ),
         )
 
         for (result in results) {
             val waitUntil = result.vedtaksDate!!.plusDays(1).atTime(6, 0, 0)
             if (now.isBefore(waitUntil)) {
-                logg.debug { "Decision has been made but we will wait until after 06:00 the next day before passing it on to the rapid, vedtaksdato: ${result.vedtaksDate}, waitUntil, $waitUntil, now: $now" }
+                log.debug { "Decision has been made but, we will wait until after 06:00 the next day before passing it on to the rapid, vedtaksdato: ${result.vedtaksDate}, waitUntil: $waitUntil, now: $now" }
                 continue
             }
-            logg.info { "Decision made $waitUntil < $now" }
+            log.info { "Decision made $waitUntil < $now" }
         }
     }
 }

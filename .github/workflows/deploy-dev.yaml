@@ -9,7 +9,6 @@ on:
       - "CODEOWNERS"
     branches:
       - main
-      - dummy
 
 jobs:
   build:
@@ -20,6 +19,7 @@ jobs:
       id-token: write
     uses: navikt/hm-workflows/.github/workflows/deploy-dev.yaml@main
     with:
+      environment: 'dev-gcp:teamdigihot'
       manifest: .nais/nais-dev.yaml
       java-version: "25"
     secrets: inherit
