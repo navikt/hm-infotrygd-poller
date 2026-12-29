@@ -108,7 +108,7 @@ fun main() {
 
     try {
         log.info { "Starter hm-infotrygd-poller" }
-        if (Environment.current is ClusterEnvironment) scheduler.start()
+        scheduler.start()
         rapidApp.start()
     } finally {
         scheduler.stop()
