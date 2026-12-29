@@ -5,7 +5,9 @@ import com.github.kagkarlsson.scheduler.task.helper.RecurringTask
 import com.github.kagkarlsson.scheduler.task.helper.Tasks
 import com.github.kagkarlsson.scheduler.task.schedule.FixedDelay
 import com.github.navikt.tbd_libs.rapids_and_rivers_api.MessageContext
+import com.github.navikt.tbd_libs.rapids_and_rivers_api.OutgoingMessage
 import io.github.oshai.kotlinlogging.KotlinLogging
+import no.nav.hjelpemidler.collections.mapToSet
 import no.nav.hjelpemidler.configuration.Environment
 import no.nav.hjelpemidler.database.Transaction
 import no.nav.hjelpemidler.infotrygd.poller.client.InfotrygdClient
@@ -13,7 +15,7 @@ import no.nav.hjelpemidler.infotrygd.poller.db.PollListStore
 import no.nav.hjelpemidler.infotrygd.poller.metrics.Metrics
 import no.nav.hjelpemidler.infotrygd.poller.scheduler.coExecute
 import no.nav.hjelpemidler.kafka.KafkaMessage
-import no.nav.hjelpemidler.rapids_and_rivers.publish
+import no.nav.hjelpemidler.serialization.jackson.jsonMapper
 import no.nav.hjelpemidler.time.ZONE_ID_EUROPE_OSLO
 import java.time.Duration
 import java.time.Instant
@@ -74,24 +76,41 @@ fun pollingTask(
 
         if (!Environment.current.isProd) log.debug { "Vedtaksresultater fra Infotrygd: $results" }
 
-        // We have successfully batch checked for decisions on vedtak, now updating
-        // last polled timestamp and number of pulls for each of the items in the list
+        // Vi har nå sjekket hele batchen, og oppdaterer nå tidspunktet for
+        // siste polling og antall pollinger for hver søknad i batchen
         transaction { pollListStore.postPollingUpdate(batch) }
 
         val now = LocalDateTime.now(ZONE_ID_EUROPE_OSLO)
-        val createdBySøknadId = batch.associate { it.søknadId to it.created }
         val messages = results.mapNotNull { it.toVedtaksresultatMessage(now) }
 
-        // Publiser og fjern én etter én
-        messages.forEach { message ->
-            transaction {
-                pollListStore.remove(message.søknadId)
-                messageContext.publish(message, metrics)
+        if (messages.isNotEmpty()) {
+            val (sent, failed) = messageContext.publish(messages.map { it.asOutgoingMessage() })
+
+            // index viser til meldingens plass i listen vi publiserte
+            val sentMessages = sent.map { messages[it.index] }
+            val failedMessages = failed.map { messages[it.index] }
+
+            if (sentMessages.isNotEmpty()) {
+                val søknadIder = sentMessages.mapToSet { it.søknadId }
+                transaction { pollListStore.removeAll(søknadIder) }
+                log.info { "Vedtaksresultater publisert, søknadIder: $søknadIder" }
             }
 
-            metrics.registrerVedtaksresultat(message.vedtaksresultat)
-            createdBySøknadId[message.søknadId]?.let { created ->
-                metrics.timeElapsedInPollingList(Duration.between(created, now).toDays())
+            val createdBySøknadId = batch.associate { it.søknadId to it.created }
+            sentMessages.forEach { message ->
+                metrics.meldingTilRapidSuccess()
+                metrics.registrerVedtaksresultat(message.vedtaksresultat)
+                createdBySøknadId[message.søknadId]?.let { created ->
+                    metrics.timeElapsedInPollingList(Duration.between(created, now).toDays())
+                }
+            }
+
+            // Meldinger som feilet blir liggende i listen, og forsøkes på nytt ved en senere polling
+            if (failedMessages.isNotEmpty()) {
+                failedMessages.forEach { _ -> metrics.meldingTilRapidError() }
+                log.error(failed.first().error) {
+                    "Kunne ikke publisere vedtaksresultater, søknadIder: ${failedMessages.map { it.søknadId }}"
+                }
             }
         }
 
@@ -109,7 +128,7 @@ fun pollingTask(
     }
 
 /**
- * Returnerer meldingen som skal publiseres, eller `null` hvis ikke vedtaksresultatet er tilgjengelig.
+ * Returnerer meldingen som skal publiseres, eller `null` hvis vedtaksresultatet ikke er tilgjengelig.
  */
 internal fun InfotrygdClient.Response.toVedtaksresultatMessage(now: LocalDateTime): VedtaksresultatMessage? {
     val søknadId = request.id
@@ -123,7 +142,7 @@ internal fun InfotrygdClient.Response.toVedtaksresultatMessage(now: LocalDateTim
 
     val vedtaksdato = vedtaksdato
     if (vedtaksdato == null) {
-        log.warn { "Vedtaksresultatet uten vedtaksdato, søknadId: $søknadId" }
+        log.warn { "Vedtaksresultat uten vedtaksdato, søknadId: $søknadId" }
         return null
     }
 
@@ -153,19 +172,6 @@ private fun InfotrygdClient.Response.toDevResponse(): InfotrygdClient.Response =
     vedtaksdato = LocalDate.now(ZONE_ID_EUROPE_OSLO).minusDays(2),
 )
 
-private fun MessageContext.publish(resultat: VedtaksresultatMessage, metrics: Metrics) {
-    val søknadId = resultat.søknadId
-    try {
-        publish(resultat)
-        metrics.meldingTilRapidSuccess()
-        log.info { "Vedtaksresultat publisert, søknadId: $søknadId, søknadstype: ${resultat.søknadstype}" }
-    } catch (e: Exception) {
-        log.error(e) { "Kunne ikke publisere vedtaksresultat, søknadId: $søknadId" }
-        metrics.meldingTilRapidError()
-        throw e
-    }
-}
-
 data class VedtaksresultatMessage(
     val søknadId: UUID,
     val vedtaksresultat: String,
@@ -189,4 +195,9 @@ data class VedtaksresultatMessage(
 
     @Deprecated("Bruk søknadstype")
     val soknadsType by this::søknadstype
+
+    fun asOutgoingMessage(): OutgoingMessage = OutgoingMessage(
+        body = jsonMapper.writeValueAsString(this),
+        key = søknadId.toString(),
+    )
 }

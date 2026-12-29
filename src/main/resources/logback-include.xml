@@ -1,3 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <included>
+    <logger name="no.nav.hjelpemidler.infotrygd.poller" level="${INFOTRYGD_POLLER_LOG_LEVEL:-INFO}" />
 </included>

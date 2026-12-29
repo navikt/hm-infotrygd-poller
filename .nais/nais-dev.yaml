@@ -72,3 +72,5 @@ spec:
       value: http://hm-soknadsbehandling-db
     - name: SOKNADSBEHANDLING_TARGET
       value: api://dev-gcp.teamdigihot.hm-soknadsbehandling-db/.default
+    - name: INFOTRYGD_POLLER_LOG_LEVEL
+      value: DEBUG

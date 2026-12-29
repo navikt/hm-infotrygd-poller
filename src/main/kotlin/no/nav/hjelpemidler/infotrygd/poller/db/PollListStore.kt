@@ -37,22 +37,17 @@ class PollListStore {
     }
 
     context(tx: TransactionContext)
-    fun remove(søknadId: UUID) {
+    fun removeAll(søknadIder: Set<UUID>) {
         time("remove") {
             tx.execute(
                 sql = """
                     DELETE
                     FROM v1_poll_list
-                    WHERE soknads_id = :soknadId
+                    WHERE soknads_id = ANY (:soknadIder)
                 """.trimIndent(),
-                queryParameters = mapOf("soknadId" to søknadId),
+                queryParameters = mapOf("soknadIder" to søknadIder.toTypedArray()),
             )
         }
-    }
-
-    context(tx: TransactionContext)
-    fun getPollListSize(): Int = time("getPollListSize") {
-        tx.single("SELECT COUNT(1) FROM v1_poll_list") { it.int(1) }
     }
 
     context(tx: TransactionContext)
