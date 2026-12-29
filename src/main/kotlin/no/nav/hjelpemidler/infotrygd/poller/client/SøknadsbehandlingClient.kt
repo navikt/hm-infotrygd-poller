@@ -3,6 +3,7 @@ package no.nav.hjelpemidler.infotrygd.poller.client
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.accept
 import io.ktor.client.request.post
@@ -15,6 +16,7 @@ import no.nav.hjelpemidler.http.openid.IdentityProvider
 import no.nav.hjelpemidler.http.openid.Texas
 import no.nav.hjelpemidler.http.openid.openId
 import no.nav.hjelpemidler.infotrygd.poller.Configuration
+import java.io.Closeable
 import java.time.LocalDate
 
 private val log = KotlinLogging.logger {}
@@ -22,7 +24,7 @@ private val log = KotlinLogging.logger {}
 class SøknadsbehandlingClient(
     engine: HttpClientEngine,
     texas: Texas,
-) {
+) : Closeable {
     private val baseUrl = Configuration.SOKNADSBEHANDLING_BASE_URL
     private val client = createHttpClient(engine) {
         expectSuccess = true
@@ -30,6 +32,10 @@ class SøknadsbehandlingClient(
         defaultRequest {
             accept(ContentType.Application.Json)
             correlationId()
+        }
+        install(HttpRequestRetry) {
+            retryOnServerErrors(maxRetries = 5)
+            exponentialDelay()
         }
     }
 
@@ -48,6 +54,10 @@ class SøknadsbehandlingClient(
     } catch (e: Exception) {
         log.error(e) { "hentInfotrygdPker feilet" }
         throw e
+    }
+
+    override fun close() {
+        client.close()
     }
 
     data class InfotrygdPrimaryKey(

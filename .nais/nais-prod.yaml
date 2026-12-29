@@ -25,6 +25,9 @@ spec:
     path: /isalive
   readiness:
     path: /isready
+  prometheus:
+    enabled: true
+    path: /metrics
   azure:
     application:
       enabled: true

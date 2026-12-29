@@ -18,6 +18,8 @@ dependencies {
     implementation(libs.hotlibs.rapidsAndRivers)
     implementation(libs.hotlibs.serialization)
 
+    implementation(libs.dbScheduler)
+
     // Ktor
     implementation(libs.ktor.server.content.negotiation)
     implementation(libs.ktor.serialization.jackson3)

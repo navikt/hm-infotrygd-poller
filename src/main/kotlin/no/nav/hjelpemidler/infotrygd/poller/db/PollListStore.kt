@@ -7,17 +7,6 @@ import java.util.UUID
 
 private val log = KotlinLogging.logger {}
 
-data class Poll(
-    val søknadId: UUID,
-    val fnrBruker: String,
-    val trygdekontorNr: String,
-    val saksblokk: String,
-    val saksnr: String,
-    val numberOfPollings: Int,
-    val lastPolled: LocalDateTime?,
-    val created: LocalDateTime?,
-)
-
 class PollListStore {
     context(tx: TransactionContext)
     fun add(
@@ -67,7 +56,7 @@ class PollListStore {
     }
 
     context(tx: TransactionContext)
-    fun getOldestInPollList(): LocalDateTime? = time("getOldestInPollList") {
+    fun findOldestInPollList(): LocalDateTime? = time("getOldestInPollList") {
         tx.singleOrNull("SELECT MIN(created) AS created FROM v1_poll_list") { it.localDateTimeOrNull(1) }
     }
 
@@ -111,10 +100,10 @@ class PollListStore {
     }
 
     /**
-     * Update number_of_pollings and last_poll columns for the rows we picked out to poll.
+     * Oppdater number_of_pollings og last_poll for radene vi har sjekket.
      */
     context(tx: TransactionContext)
-    fun postPollingUpdate(list: List<Poll>) {
+    fun postPollingUpdate(batch: List<Poll>) {
         val effectedRows = time("postPollingUpdate") {
             tx.update(
                 sql = """
@@ -124,15 +113,26 @@ class PollListStore {
                     WHERE soknads_id = ANY (:soknadIder)                
                 """.trimIndent(),
                 queryParameters = mapOf(
-                    "soknadIder" to list.map { it.søknadId }.toTypedArray(),
+                    "soknadIder" to batch.map { it.søknadId }.toTypedArray(),
                 ),
             ).actualRowCount
         }
 
-        if (effectedRows != list.size) {
+        if (effectedRows != batch.size) {
             error("The number of updated rows does not match the number of rows selected for polling")
         }
     }
 
     private inline fun <T : Any?> time(queryName: String, function: () -> T) = function()
 }
+
+data class Poll(
+    val søknadId: UUID,
+    val fnrBruker: String,
+    val trygdekontorNr: String,
+    val saksblokk: String,
+    val saksnr: String,
+    val numberOfPollings: Int,
+    val lastPolled: LocalDateTime?,
+    val created: LocalDateTime?,
+)

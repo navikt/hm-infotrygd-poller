@@ -1,8 +1,9 @@
 package no.nav.hjelpemidler.infotrygd.poller.client
 
 import io.github.oshai.kotlinlogging.KotlinLogging
-import no.nav.hjelpemidler.infotrygd.poller.VedtakResultat
+import no.nav.hjelpemidler.infotrygd.poller.task.VedtaksresultatMessage
 import no.nav.hjelpemidler.serialization.jackson.jsonMapper
+import no.nav.hjelpemidler.text.toUUID
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -34,13 +35,13 @@ class InfotrygdClientTest {
             """.trimIndent(),
         )
 
-        assertEquals("c8a92a89-dedd-42b2-a977-1447bcc2a121", result.req.id)
-        assertEquals("12345678910", result.req.fnr)
-        assertEquals("1000", result.req.tknr)
-        assertEquals("A", result.req.saksblokk)
-        assertEquals("04", result.req.saksnr)
-        assertEquals("IM", result.vedtaksResult)
-        assertEquals(LocalDate.of(2021, 3, 23), result.vedtaksDate)
+        assertEquals("c8a92a89-dedd-42b2-a977-1447bcc2a121".toUUID(), result.request.id)
+        assertEquals("12345678910", result.request.fnr)
+        assertEquals("1000", result.request.trygdekontorNr)
+        assertEquals("A", result.request.saksblokk)
+        assertEquals("04", result.request.saksnr)
+        assertEquals("IM", result.vedtaksresultat)
+        assertEquals(LocalDate.of(2021, 3, 23), result.vedtaksdato)
         assertEquals(1.480892, result.queryTimeElapsedMs)
     }
 
@@ -48,14 +49,13 @@ class InfotrygdClientTest {
     fun `Marshal LocalDate with Jackson`() {
         val expectedDate = LocalDate.now()
         val rawJson = jsonMapper.writeValueAsString(
-            VedtakResultat(
-                "abc",
-                UUID.randomUUID(),
-                "I",
-                expectedDate,
-                "10127622634",
-                "",
-                "",
+            VedtaksresultatMessage(
+                søknadId = UUID.randomUUID(),
+                vedtaksresultat = "I",
+                vedtaksdato = expectedDate,
+                fnrBruker = "10127622634",
+                trygdekontorNr = "",
+                søknadstype = "",
             ),
         )
 
@@ -70,7 +70,7 @@ class InfotrygdClientTest {
 
         val results = listOf(
             InfotrygdClient.Response(
-                InfotrygdClient.Request("", "", "", "", ""),
+                InfotrygdClient.Request(UUID.randomUUID(), "", "", "", ""),
                 "I",
                 LocalDate.of(2021, 10, 31),
                 "",
@@ -78,7 +78,7 @@ class InfotrygdClientTest {
                 1.0,
             ),
             InfotrygdClient.Response(
-                InfotrygdClient.Request("", "", "", "", ""),
+                InfotrygdClient.Request(UUID.randomUUID(), "", "", "", ""),
                 "A",
                 LocalDate.of(2021, 11, 1),
                 "",
@@ -86,7 +86,7 @@ class InfotrygdClientTest {
                 1.0,
             ),
             InfotrygdClient.Response(
-                InfotrygdClient.Request("", "", "", "", ""),
+                InfotrygdClient.Request(UUID.randomUUID(), "", "", "", ""),
                 "DI",
                 LocalDate.of(2021, 11, 2),
                 "",
@@ -96,9 +96,9 @@ class InfotrygdClientTest {
         )
 
         for (result in results) {
-            val waitUntil = result.vedtaksDate!!.plusDays(1).atTime(6, 0, 0)
+            val waitUntil = result.vedtaksdato!!.plusDays(1).atTime(6, 0, 0)
             if (now.isBefore(waitUntil)) {
-                log.debug { "Decision has been made but, we will wait until after 06:00 the next day before passing it on to the rapid, vedtaksdato: ${result.vedtaksDate}, waitUntil: $waitUntil, now: $now" }
+                log.debug { "Decision has been made but, we will wait until after 06:00 the next day before passing it on to the rapid, vedtaksdato: ${result.vedtaksdato}, waitUntil: $waitUntil, now: $now" }
                 continue
             }
             log.info { "Decision made $waitUntil < $now" }

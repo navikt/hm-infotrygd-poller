@@ -1,5 +1,7 @@
 package no.nav.hjelpemidler.infotrygd.poller.db
 
+import com.github.kagkarlsson.scheduler.Scheduler
+import com.github.kagkarlsson.scheduler.SchedulerBuilder
 import no.nav.hjelpemidler.database.PostgreSQL
 import no.nav.hjelpemidler.database.Transaction
 import no.nav.hjelpemidler.database.TransactionContext
@@ -22,6 +24,8 @@ class Database :
     override suspend fun <T> invoke(block: suspend context(TransactionContext) () -> T): T = transaction(dataSource) {
         block()
     }
+
+    fun schedulerBuilder(): SchedulerBuilder = Scheduler.create(dataSource)
 
     override fun close() {
         if (dataSource is Closeable) dataSource.close()

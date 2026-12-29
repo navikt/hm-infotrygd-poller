@@ -2,44 +2,59 @@ package no.nav.hjelpemidler.infotrygd.poller.metrics
 
 import com.github.navikt.tbd_libs.rapids_and_rivers_api.MessageContext
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.micrometer.core.instrument.Counter
+import io.micrometer.prometheusmetrics.PrometheusMeterRegistry
+import no.nav.hjelpemidler.kafka.BigQueryHendelse
+import no.nav.hjelpemidler.rapids_and_rivers.publish
+import java.time.LocalDateTime
 
 private val log = KotlinLogging.logger {}
 
 class Metrics(
-    messageContext: MessageContext,
+    meterRegistry: PrometheusMeterRegistry,
+    private val messageContext: MessageContext,
 ) {
-    private val metricsProducer = MetricsProducer(messageContext)
+    private val meldingTilRapidSuccessCounter: Counter = Counter.builder("melding.til.rapid")
+        .description("Antall meldinger forsøkt sendt til Rapid")
+        .tag("status", "success")
+        .register(meterRegistry)
 
-    fun meldingTilRapidSuksess() {
-        registerPoint(MELDING_TIL_RAPID_SUKSESS, mapOf("counter" to 1L), emptyMap())
-    }
+    private val meldingTilRapidErrorCounter: Counter = Counter.builder("melding.til.rapid")
+        .description("Antall meldinger forsøkt sendt til Rapid")
+        .tag("status", "error")
+        .register(meterRegistry)
 
-    fun meldingTilRapidFeilet() {
-        registerPoint(MELDING_TIL_RAPID_FEILET, mapOf("counter" to 1L), emptyMap())
-    }
+    fun meldingTilRapidSuccess() = meldingTilRapidSuccessCounter.increment()
+    fun meldingTilRapidError() = meldingTilRapidErrorCounter.increment()
 
-    fun vedtakResultatType(resultat: String) {
-        registerPoint(RESULT_TYPE, mapOf("counter" to 1L), mapOf("resultat_type" to resultat))
+    fun registrerVedtaksresultat(resultat: String) {
+        publish(navn = "$POLLER.result.type", data = mapOf("resultat_type" to resultat))
     }
 
     fun timeElapsedInPollingList(days: Long) {
-        registerPoint(TIME_ELAPSED_IN_POLLING_LIST, mapOf("days_elapsed" to days), emptyMap())
+        publish(navn = "$POLLER.poll.time.elapsed.in.list", data = mapOf("days_elapsed" to days))
     }
 
-    private fun registerPoint(measurement: String, fields: Map<String, Any>, tags: Map<String, String>) {
+    private fun publish(navn: String, data: Map<String, Any>) {
         try {
-            log.debug { "Posting point to BigQuery, measurement: $measurement, fields: $fields, tags: $tags" }
-            metricsProducer.hendelseOpprettet(measurement, fields, tags)
+            log.debug { "BigQueryHendelse-publish, navn: $navn, data: $data" }
+            messageContext.publish(
+                BigQueryHendelse(
+                    schemaId = "hendelse_v2",
+                    payload = mapOf(
+                        "navn" to navn,
+                        "data" to data,
+                        "kilde" to "hm-infotrygd-poller",
+                        "opprettet" to LocalDateTime.now(),
+                    ),
+                ),
+            )
         } catch (e: Exception) {
-            log.warn(e) { "Sending av metrics feilet." }
+            log.warn(e) { "registerPoint feilet" }
         }
     }
 
     companion object {
         private const val POLLER = "hm-infotrygd-poller"
-        const val MELDING_TIL_RAPID_SUKSESS = "$POLLER.vedtaksresultat.rapid.suksess"
-        const val MELDING_TIL_RAPID_FEILET = "$POLLER.vedtaksresultat.rapid.feilet"
-        const val RESULT_TYPE = "$POLLER.result.type"
-        const val TIME_ELAPSED_IN_POLLING_LIST = "$POLLER.poll.time.elapsed.in.list"
     }
 }

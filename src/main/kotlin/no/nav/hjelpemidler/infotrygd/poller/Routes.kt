@@ -64,19 +64,7 @@ fun Route.internal(
                 requestBody.minVedtaksdato,
                 requestBody.maksVedtaksdato,
             )
-            brevstatistikk.forEach { row ->
-                brevstatistikkStore.lagre(
-                    row.enhet,
-                    row.dato,
-                    row.digital,
-                    row.brevkode,
-                    row.valg,
-                    row.undervalg,
-                    row.type,
-                    row.resultat,
-                    row.antall,
-                )
-            }
+            brevstatistikk.forEach { brevstatistikkStore.lagre(it) }
         }
 
         call.respondText("OK")

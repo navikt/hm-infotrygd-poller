@@ -1,10 +1,11 @@
 package no.nav.hjelpemidler.infotrygd.poller.client
 
-import com.fasterxml.jackson.annotation.JsonFormat
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonProperty
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.accept
 import io.ktor.client.request.post
@@ -12,20 +13,23 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import no.nav.hjelpemidler.configuration.Environment
+import no.nav.hjelpemidler.core.QueryParametersProvider
 import no.nav.hjelpemidler.http.correlationId
 import no.nav.hjelpemidler.http.createHttpClient
 import no.nav.hjelpemidler.http.openid.IdentityProvider
 import no.nav.hjelpemidler.http.openid.Texas
 import no.nav.hjelpemidler.http.openid.openId
 import no.nav.hjelpemidler.infotrygd.poller.Configuration
+import java.io.Closeable
 import java.time.LocalDate
+import java.util.UUID
 
 private val log = KotlinLogging.logger {}
 
 class InfotrygdClient(
     engine: HttpClientEngine,
     texas: Texas,
-) {
+) : Closeable {
     private val baseUrl = Configuration.INFOTRYGD_PROXY_BASE_URL
     private val client = createHttpClient(engine) {
         expectSuccess = true
@@ -33,6 +37,10 @@ class InfotrygdClient(
         defaultRequest {
             accept(ContentType.Application.Json)
             correlationId()
+        }
+        install(HttpRequestRetry) {
+            retryOnServerErrors(maxRetries = 5)
+            exponentialDelay()
         }
     }
 
@@ -49,7 +57,7 @@ class InfotrygdClient(
                 }
                 .body()
         } catch (e: Exception) {
-            log.error(e) { "batchQueryVedtakResultat feilet" }
+            log.warn(e) { "batchQueryVedtakResultat feilet" }
             throw e
         }
     }
@@ -74,7 +82,7 @@ class InfotrygdClient(
             }
             .body()
     } catch (e: Exception) {
-        log.error(e) { "hentBrevstatistikk feilet" }
+        log.warn(e) { "hentBrevstatistikk feilet" }
         throw e
     }
 
@@ -91,17 +99,21 @@ class InfotrygdClient(
             }
             .body()
     } catch (e: Exception) {
-        log.error(e) { "hentVedtaksstatistikk feilet" }
+        log.warn(e) { "hentVedtaksstatistikk feilet" }
         throw e
+    }
+
+    override fun close() {
+        client.close()
     }
 
     data class Request(
         @JsonProperty("id")
-        val id: String,
+        val id: UUID,
         @JsonProperty("fnr")
         val fnr: String,
         @JsonProperty("tknr")
-        val tknr: String,
+        val trygdekontorNr: String,
         @JsonProperty("saksblokk")
         val saksblokk: String,
         @JsonProperty("saksnr")
@@ -110,39 +122,63 @@ class InfotrygdClient(
 
     data class Response(
         @JsonProperty("req")
-        val req: Request,
+        val request: Request,
         @JsonProperty("vedtaksResult")
-        val vedtaksResult: String? = null,
-        @JsonFormat(shape = JsonFormat.Shape.STRING)
+        val vedtaksresultat: String? = null,
         @JsonProperty("vedtaksDate")
-        val vedtaksDate: LocalDate? = null,
+        val vedtaksdato: LocalDate? = null,
         @JsonProperty("soknadsType")
-        val soknadsType: String? = null,
+        val søknadstype: String? = null,
         @JsonProperty("error")
         val error: String? = null,
         @JsonProperty("queryTimeElapsedMs")
         val queryTimeElapsedMs: Double,
-    )
+    ) {
+        val søknadId: UUID @JsonIgnore get() = request.id
+    }
+
+    sealed interface Statistikk {
+        val enhet: String
+        val dato: LocalDate
+        val valg: String
+        val undervalg: String
+        val type: String
+        val resultat: String
+        val antall: Int
+    }
 
     data class Brevstatistikk(
-        val enhet: String,
-        val dato: LocalDate,
-        val digital: Boolean,
+        override val enhet: String,
+        override val dato: LocalDate,
+        override val valg: String,
+        override val undervalg: String,
+        override val type: String,
+        override val resultat: String,
+        override val antall: Int,
         val brevkode: String,
-        val valg: String,
-        val undervalg: String,
-        val type: String,
-        val resultat: String,
-        val antall: Int,
-    )
+        val digital: Boolean,
+    ) : Statistikk,
+        QueryParametersProvider {
+        override fun toQueryParameters(): Map<String, Any?> = mapOf(
+            "enhet" to enhet,
+            "dato" to dato,
+            "digital" to digital,
+            "brevkode" to brevkode,
+            "valg" to valg,
+            "undervalg" to undervalg,
+            "type" to type,
+            "resultat" to resultat,
+            "antall" to antall,
+        )
+    }
 
     data class Vedtaksstatistikk(
-        val enhet: String,
-        val dato: LocalDate,
-        val valg: String,
-        val undervalg: String,
-        val type: String,
-        val resultat: String,
-        val antall: Int,
-    )
+        override val enhet: String,
+        override val dato: LocalDate,
+        override val valg: String,
+        override val undervalg: String,
+        override val type: String,
+        override val resultat: String,
+        override val antall: Int,
+    ) : Statistikk
 }
