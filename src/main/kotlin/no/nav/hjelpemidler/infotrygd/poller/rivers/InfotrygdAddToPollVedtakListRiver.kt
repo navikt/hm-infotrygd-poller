@@ -46,12 +46,12 @@ class InfotrygdAddToPollVedtakListRiver(
             }
         }.onSuccess {
             if (it > 0) {
-                log.info { "La til søknad i listen for polling i Infotrygd: søknadId: $søknadId" }
+                log.info { "Lagret søknad for polling mot Infotrygd, søknadId: $søknadId" }
             } else {
-                log.warn { "Feilet i å legge inn søknad i polling liste, kanskje den allerede er i listen(?), søknadId: $søknadId" }
+                log.warn { "Kunne ikke lagre søknad for polling mot Infotrygd, den kan være lagret allerede, søknadId: $søknadId" }
             }
         }.onFailure {
-            log.error { "Feilet i å legge søknad inn i polling listen: søknadId: $søknadId" }
+            log.error(it) { "Kunne ikke lagre søknad for polling mot Infotrygd, søknadId: $søknadId" }
         }.getOrThrow()
     }
 }
