@@ -15,6 +15,8 @@ class Database :
     Closeable {
     private val dataSource = createDataSource(PostgreSQL) {
         envVarPrefix = "DB"
+        // NB! Databasen har flere kolonner uten timezone, antar 'Europe/Oslo' fra tidligere
+        connectionInitSql = "SET TIMEZONE TO 'Europe/Oslo'"
     }
 
     fun migrate() {
