@@ -53,15 +53,7 @@ fun pollingTask(
         log.info { "Starter behandling av batch (size: ${batch.size})" }
         if (!Environment.current.isProd) log.debug { "Batch: $batch" }
 
-        val requests = batch.map {
-            InfotrygdClient.Request(
-                id = it.søknadId,
-                fnr = it.fnrBruker,
-                trygdekontorNr = it.trygdekontorNr,
-                saksblokk = it.saksblokk,
-                saksnr = it.saksnr,
-            )
-        }
+        val requests = batch.map(InfotrygdClient::Request)
 
         // Hvis hm-infotrygd-proxy ikke svarer, så vil jobbens feilhåndtering prøve igjen senere
         val results = infotrygdClient.batchQueryVedtakResultat(requests)

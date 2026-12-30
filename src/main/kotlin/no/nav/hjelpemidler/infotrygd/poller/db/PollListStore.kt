@@ -1,11 +1,9 @@
 package no.nav.hjelpemidler.infotrygd.poller.db
 
-import io.github.oshai.kotlinlogging.KotlinLogging
+import no.nav.hjelpemidler.database.Row
 import no.nav.hjelpemidler.database.TransactionContext
 import java.time.LocalDateTime
 import java.util.UUID
-
-private val log = KotlinLogging.logger {}
 
 class PollListStore {
     context(tx: TransactionContext)
@@ -80,18 +78,7 @@ class PollListStore {
                     LIMIT :size
             """.trimIndent(),
             queryParameters = mapOf("size" to size),
-        ) {
-            Poll(
-                søknadId = it.uuid("soknads_id"),
-                fnrBruker = it.string("fnr_bruker"),
-                trygdekontorNr = it.string("tknr"),
-                saksblokk = it.string("saksblokk"),
-                saksnr = it.string("saksnr"),
-                numberOfPollings = it.int("number_of_pollings"),
-                lastPolled = it.localDateTimeOrNull("last_poll"),
-                created = it.localDateTimeOrNull("created"),
-            )
-        }
+        ) { it.toPoll() }
     }
 
     /**
@@ -130,4 +117,15 @@ data class Poll(
     val numberOfPollings: Int,
     val lastPolled: LocalDateTime?,
     val created: LocalDateTime?,
+)
+
+fun Row.toPoll(): Poll = Poll(
+    søknadId = uuid("soknads_id"),
+    fnrBruker = string("fnr_bruker"),
+    trygdekontorNr = string("tknr"),
+    saksblokk = string("saksblokk"),
+    saksnr = string("saksnr"),
+    numberOfPollings = int("number_of_pollings"),
+    lastPolled = localDateTimeOrNull("last_poll"),
+    created = localDateTimeOrNull("created"),
 )

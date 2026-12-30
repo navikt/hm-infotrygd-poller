@@ -20,6 +20,7 @@ import no.nav.hjelpemidler.http.openid.IdentityProvider
 import no.nav.hjelpemidler.http.openid.Texas
 import no.nav.hjelpemidler.http.openid.openId
 import no.nav.hjelpemidler.infotrygd.poller.Configuration
+import no.nav.hjelpemidler.infotrygd.poller.db.Poll
 import java.io.Closeable
 import java.time.LocalDate
 import java.util.UUID
@@ -118,7 +119,9 @@ class InfotrygdClient(
         val saksblokk: String,
         @JsonProperty("saksnr")
         val saksnr: String,
-    )
+    ) {
+        constructor(poll: Poll) : this(poll.søknadId, poll.fnrBruker, poll.trygdekontorNr, poll.saksblokk, poll.saksnr)
+    }
 
     data class Response(
         @JsonProperty("req")
@@ -132,12 +135,12 @@ class InfotrygdClient(
         @JsonProperty("error")
         val error: String? = null,
         @JsonProperty("queryTimeElapsedMs")
-        val queryTimeElapsedMs: Double,
+        val queryTimeElapsedMs: Double = 0.0,
     ) {
         val søknadId: UUID @JsonIgnore get() = request.id
     }
 
-    sealed interface Statistikk {
+    sealed interface Statistikk : QueryParametersProvider {
         val enhet: String
         val dato: LocalDate
         val valg: String
@@ -157,8 +160,7 @@ class InfotrygdClient(
         override val antall: Int,
         val brevkode: String,
         val digital: Boolean,
-    ) : Statistikk,
-        QueryParametersProvider {
+    ) : Statistikk {
         override fun toQueryParameters(): Map<String, Any?> = mapOf(
             "enhet" to enhet,
             "dato" to dato,
@@ -180,5 +182,17 @@ class InfotrygdClient(
         override val type: String,
         override val resultat: String,
         override val antall: Int,
-    ) : Statistikk
+    ) : Statistikk {
+        override fun toQueryParameters(): Map<String, Any?> = mapOf(
+            "enhet" to enhet,
+            "dato" to dato,
+            "valg" to valg,
+            "undervalg" to undervalg,
+            "type" to type,
+            "resultat" to resultat,
+            "antall" to antall,
+        )
+    }
 }
+
+fun <T : InfotrygdClient.Statistikk> Iterable<T>.eldste(): LocalDate? = minOfOrNull { it.dato } ?: LocalDate.EPOCH

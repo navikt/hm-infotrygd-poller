@@ -8,6 +8,7 @@ import io.ktor.server.routing.post
 import no.nav.hjelpemidler.database.Transaction
 import no.nav.hjelpemidler.infotrygd.poller.client.InfotrygdClient
 import no.nav.hjelpemidler.infotrygd.poller.client.SøknadsbehandlingClient
+import no.nav.hjelpemidler.infotrygd.poller.client.eldste
 import no.nav.hjelpemidler.infotrygd.poller.db.BrevstatistikkStore
 import no.nav.hjelpemidler.infotrygd.poller.db.VedtaksstatistikkStore
 import java.time.LocalDate
@@ -30,14 +31,14 @@ fun Route.internal(
 
         val requestBody = call.receive<RequestBody>()
 
-        log.info { "brevstatistikk (1/3): Henter infotrygd pker for digitale vedtak fra soknadsbehandling-db" }
+        log.info { "brevstatistikk (1/3): Henter Infotrygd-PK-er for digitale vedtak fra hm-soknadsbehandling-db" }
         val pker = søknadsbehandlingClient.hentInfotrygdPker(
             requestBody.minVedtaksdato.minusDays(5),
             requestBody.maksVedtaksdato.plusDays(5),
         )
 
         // Oppdater brevstatistikk
-        log.info { "brevstatistikk (2/3): Henter brevstatistikk (manuelt): enhet=${requestBody.enheter}, minVedtaksdato=${requestBody.minVedtaksdato}, maksVedtaksdato=${requestBody.maksVedtaksdato}, antallPkerForDigitaleVedtak=${pker.count()}" }
+        log.info { "brevstatistikk (2/3): Henter brevstatistikk (manuelt): enheter: ${requestBody.enheter}, minVedtaksdato: ${requestBody.minVedtaksdato}, maksVedtaksdato: ${requestBody.maksVedtaksdato}, antallPkerForDigitaleVedtak: ${pker.size}" }
         val brevstatistikk = infotrygdClient.hentBrevstatistikk(
             requestBody.enheter,
             requestBody.minVedtaksdato,
@@ -45,16 +46,9 @@ fun Route.internal(
             pker,
         )
 
-        val eldste = brevstatistikk.fold(LocalDate.EPOCH) { eldste, row ->
-            if (eldste == LocalDate.EPOCH) return@fold row.dato
-            if (row.dato.isBefore(eldste)) {
-                row.dato
-            } else {
-                eldste
-            }
-        }
+        val eldste = brevstatistikk.eldste()
         log.info {
-            "brevstatistikk (3/3): Fant ${brevstatistikk.count()} rader med brevstatistikk (eldste=$eldste, enheterMedStatistikk=${
+            "brevstatistikk (3/3): Fant ${brevstatistikk.count()} rader med brevstatistikk (eldste: $eldste, enheterMedStatistikk: ${
                 brevstatistikk.distinctBy { it.enhet }.map { it.enhet }
             })"
         }
@@ -79,22 +73,15 @@ fun Route.internal(
         val requestBody = call.receive<RequestBody>()
 
         // Oppdater brevstatistikk
-        log.info { "vedtaksstatistikk (1/2): Henter vedtaksstatistikk (manuelt): minVedtaksdato=${requestBody.minVedtaksdato}, maksVedtaksdato=${requestBody.maksVedtaksdato}" }
+        log.info { "vedtaksstatistikk (1/2): Henter vedtaksstatistikk (manuelt), minVedtaksdato: ${requestBody.minVedtaksdato}, maksVedtaksdato: ${requestBody.maksVedtaksdato}" }
         val vedtaksstatistikk = infotrygdClient.hentVedtaksstatistikk(
             requestBody.minVedtaksdato,
             requestBody.maksVedtaksdato,
         )
 
-        val eldste = vedtaksstatistikk.fold(LocalDate.EPOCH) { eldste, row ->
-            if (eldste == LocalDate.EPOCH) return@fold row.dato
-            if (row.dato.isBefore(eldste)) {
-                row.dato
-            } else {
-                eldste
-            }
-        }
+        val eldste = vedtaksstatistikk.eldste()
         log.info {
-            "vedtaksstatistikk (2/2): Fant ${vedtaksstatistikk.count()} rader med vedtaksstatistikk (eldste=$eldste, enheterMedStatistikk=${
+            "vedtaksstatistikk (2/2): Fant ${vedtaksstatistikk.count()} rader med vedtaksstatistikk (eldste: $eldste, enheterMedStatistikk: ${
                 vedtaksstatistikk.distinctBy { it.enhet }.map { it.enhet }
             })"
         }

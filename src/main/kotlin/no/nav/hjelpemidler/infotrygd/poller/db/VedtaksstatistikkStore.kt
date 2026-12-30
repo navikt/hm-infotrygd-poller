@@ -1,11 +1,8 @@
 package no.nav.hjelpemidler.infotrygd.poller.db
 
-import io.github.oshai.kotlinlogging.KotlinLogging
 import no.nav.hjelpemidler.database.TransactionContext
 import no.nav.hjelpemidler.infotrygd.poller.client.InfotrygdClient
 import java.time.LocalDate
-
-private val log = KotlinLogging.logger {}
 
 class VedtaksstatistikkStore {
     context(tx: TransactionContext)
@@ -28,16 +25,6 @@ class VedtaksstatistikkStore {
             INSERT INTO v1_vedtaksstatistikk (enhet, dato, valg, undervalg, type, resultat, antall)
             VALUES (:enhet, :dato, :valg, :undervalg, :type, :resultat, :antall)
         """.trimIndent(),
-        queryParameters = vedtaksstatistikk.map {
-            mapOf(
-                "enhet" to it.enhet,
-                "dato" to it.dato,
-                "valg" to it.valg,
-                "undervalg" to it.undervalg,
-                "type" to it.type,
-                "resultat" to it.resultat,
-                "antall" to it.antall,
-            )
-        },
+        queryParameters = vedtaksstatistikk.map { it.toQueryParameters() },
     )
 }

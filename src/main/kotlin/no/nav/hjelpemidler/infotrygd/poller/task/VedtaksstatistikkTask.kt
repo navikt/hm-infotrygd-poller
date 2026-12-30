@@ -7,6 +7,7 @@ import com.github.kagkarlsson.scheduler.task.schedule.Schedules
 import io.github.oshai.kotlinlogging.KotlinLogging
 import no.nav.hjelpemidler.database.Transaction
 import no.nav.hjelpemidler.infotrygd.poller.client.InfotrygdClient
+import no.nav.hjelpemidler.infotrygd.poller.client.eldste
 import no.nav.hjelpemidler.infotrygd.poller.db.VedtaksstatistikkStore
 import no.nav.hjelpemidler.infotrygd.poller.scheduler.coExecute
 import no.nav.hjelpemidler.time.ZONE_ID_EUROPE_OSLO
@@ -33,7 +34,7 @@ fun vedtaksstatistikkTask(
 
         log.info { "vedtaksstatistikk (1/2): Henter vedtaksstatistikk, minVedtaksdato: $minVedtaksdato, maksVedtaksdato: $maksVedtaksdato" }
         val vedtaksstatistikk = infotrygdClient.hentVedtaksstatistikk(minVedtaksdato, maksVedtaksdato)
-        val eldste = vedtaksstatistikk.minOfOrNull { it.dato } ?: LocalDate.EPOCH
+        val eldste = vedtaksstatistikk.eldste()
         log.info {
             "vedtaksstatistikk (2/2): Fant ${vedtaksstatistikk.size} rader med vedtaksstatistikk (eldste: $eldste, enheterMedStatistikk: ${
                 vedtaksstatistikk.distinctBy { it.enhet }.map { it.enhet }

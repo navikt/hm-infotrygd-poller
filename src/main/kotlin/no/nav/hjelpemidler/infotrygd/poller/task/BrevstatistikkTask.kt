@@ -8,6 +8,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import no.nav.hjelpemidler.database.Transaction
 import no.nav.hjelpemidler.infotrygd.poller.client.InfotrygdClient
 import no.nav.hjelpemidler.infotrygd.poller.client.SøknadsbehandlingClient
+import no.nav.hjelpemidler.infotrygd.poller.client.eldste
 import no.nav.hjelpemidler.infotrygd.poller.db.BrevstatistikkStore
 import no.nav.hjelpemidler.infotrygd.poller.scheduler.coExecute
 import no.nav.hjelpemidler.time.ZONE_ID_EUROPE_OSLO
@@ -35,7 +36,7 @@ fun brevstatistikkTask(
         val minVedtaksdato = now.minusDays(8)
         val maksVedtaksdato = now.minusDays(1)
 
-        log.info { "brevstatistikk (1/3): Henter Infotrygd pker for digitale vedtak fra hm-soknadsbehandling-db" }
+        log.info { "brevstatistikk (1/3): Henter Infotrygd-PK-er for digitale vedtak fra hm-soknadsbehandling-db" }
         val pker = søknadsbehandlingClient.hentInfotrygdPker(
             fraOgMedDato = minVedtaksdato.minusDays(5),
             tilOgMedDato = maksVedtaksdato.plusDays(5),
@@ -43,7 +44,7 @@ fun brevstatistikkTask(
 
         log.info { "brevstatistikk (2/3): Henter brevstatistikk, enheter: $enheter, minVedtaksdato: $minVedtaksdato, maksVedtaksdato: $maksVedtaksdato, antallPkerForDigitaleVedtak: ${pker.size}" }
         val brevstatistikk = infotrygdClient.hentBrevstatistikk(enheter, minVedtaksdato, maksVedtaksdato, pker)
-        val eldste = brevstatistikk.minOfOrNull { it.dato } ?: LocalDate.EPOCH
+        val eldste = brevstatistikk.eldste()
         log.info { "brevstatistikk (3/3): Fant ${brevstatistikk.size} rader med brevstatistikk (eldste: $eldste)" }
 
         log.info { "Oppdaterer brevstatistikk" }
